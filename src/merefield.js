@@ -16,14 +16,18 @@ const VERDICT_CHARGE = 0.8, VERDICT_R = 14;
 const DOOM_MARK = 2.5, DOOM_FALL = 0.5, DOOM_R = 18;
 const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 
-export function createMerefield({ world, fx, fire, ruin, scene, heard = () => {} }) {
+export function createMerefield({ world, fx, fire, ruin, scene, heard = () => {}, sizes = {} }) {
+  // (a duel's are smaller than the sandbox's: duel-more.js)
+  const vR = sizes.void ?? VOID_R, vLive = sizes.voidLive ?? VOID_LIVE, bR = sizes.verdict ?? VERDICT_R, dR = sizes.doomfall ?? DOOM_R;
+  let struck = null;
   const rnd = fx.rnd;
   const light = { x: 0, y: -999, z: 0, r: 1, c: [1, 1, 1], power: 0 };
   let kick = 0;
   const shakeTrees = (x, z, r) => { for (const t of nearbyTrees(world, x, z, r)) if (t && Math.hypot(t.x - x, t.z - z) < r) { t.shake = 1; world.treeChanged?.(t); } };
 
   // A blow on the ground at p, of radius r: a hole, what is built thrown out of it, the ground burnt round it.
-  function strike(p, r, power, colour, dig) {
+  function strike(p, r, power, colour, dig, key) {
+    struck?.(key, p);
     const g = world.ground(p.x, p.z), wet = g < waterLevel(world, p.x, p.z);
     if (world.digs && !wet) world.dig(p.x, p.z, dig[0], dig[1]);
     ruin?.blast(new THREE.Vector3(p.x, p.y + 1, p.z), r, power);
@@ -88,7 +92,7 @@ export function createMerefield({ world, fx, fire, ruin, scene, heard = () => {}
   document.body.appendChild(veil);
   const V = { phase: 'idle', t: 0, C: new THREE.Vector3(), held: 0, beat: 0 };
   const infiniteVoid = {
-    reach: VOID_R, wait: 4,
+    reach: vR, wait: 4,
     get busy() { return V.phase !== 'idle'; },
     get centre() { return V.C; },
     get strength() { return V.phase === 'open' ? smooth(V.t / VOID_OPEN) : V.phase === 'live' ? 1 : V.phase === 'shut' ? 1 - smooth(V.t / VOID_SHUT) : 0; },
@@ -123,7 +127,7 @@ export function createMerefield({ world, fx, fire, ruin, scene, heard = () => {}
   scene.add(column);
   const B = { phase: 'idle', t: 0, C: new THREE.Vector3() };
   const verdict = {
-    reach: VERDICT_R * 0.55, wait: 3.5,
+    reach: bR * 0.55, wait: 3.5,
     get busy() { return B.phase !== 'idle'; },
     get centre() { return B.C; },
     begin(p) {
@@ -141,7 +145,7 @@ export function createMerefield({ world, fx, fire, ruin, scene, heard = () => {}
   for (const m of [rock, halo]) { m.visible = false; m.frustumCulled = false; scene.add(m); }
   const D = { phase: 'idle', t: 0, C: new THREE.Vector3(), from: new THREE.Vector3() };
   const doomfall = {
-    reach: DOOM_R * 0.5, wait: 4,
+    reach: dR * 0.5, wait: 4,
     get busy() { return D.phase !== 'idle'; },
     get centre() { return D.C; },
     /** How far the circle has closed, 0 to 1. */
@@ -158,6 +162,8 @@ export function createMerefield({ world, fx, fire, ruin, scene, heard = () => {}
   const lampTo = (x, y, z, r, c, power) => { if (power > light.power) Object.assign(light, { x, y, z, r, c, power }); };
   return {
     void: infiniteVoid, verdict, doomfall, light,
+    /** Told where Black Verdict or Doomfall strikes, as it does: (key, place). */
+    set struck(f) { struck = f; },
     get kick() { return kick; },
     clear() { infiniteVoid.clear(); verdict.clear(); doomfall.clear(); },
     update(dt, realDt, camera) {
@@ -169,19 +175,19 @@ export function createMerefield({ world, fx, fire, ruin, scene, heard = () => {}
       if (V.phase !== 'idle') {
         V.t += realDt;
         if (V.phase === 'open' && V.t >= VOID_OPEN) { V.phase = 'live'; V.t = 0; }
-        else if (V.phase === 'live' && V.t >= VOID_LIVE) { V.phase = 'shut'; V.t = 0; ruin?.voidRelease?.(); kick = Math.max(kick, 0.8); }
+        else if (V.phase === 'live' && V.t >= vLive) { V.phase = 'shut'; V.t = 0; ruin?.voidRelease?.(); kick = Math.max(kick, 0.8); }
         else if (V.phase === 'shut' && V.t >= VOID_SHUT) { infiniteVoid.clear(); }
         if (V.phase !== 'idle') {
-          const k = infiniteVoid.strength, size = V.phase === 'open' ? VOID_R * (0.15 + 0.85 * smooth(V.t / VOID_OPEN)) : V.phase === 'shut' ? VOID_R * (1 - 0.85 * smooth(V.t / VOID_SHUT)) : VOID_R;
+          const k = infiniteVoid.strength, size = V.phase === 'open' ? vR * (0.15 + 0.85 * smooth(V.t / VOID_OPEN)) : V.phase === 'shut' ? vR * (1 - 0.85 * smooth(V.t / VOID_SHUT)) : vR;
           dome.visible = true; dome.position.copy(V.C); dome.scale.setScalar(size);
           voidMat.uniforms.uOn.value = k; voidMat.uniforms.uNow.value = now;
           // (everything loose inside it is caught, again and again, so that what falls into it is caught as well)
-          if (V.phase === 'live') { V.beat -= realDt; if (V.beat <= 0) { V.beat = 0.2; ruin?.voidHold?.(V.C, VOID_R); } }
+          if (V.phase === 'live') { V.beat -= realDt; if (V.beat <= 0) { V.beat = 0.2; ruin?.voidHold?.(V.C, vR); } }
           // (streams of what it knows go out from its middle, slowly, and stop)
           if (V.phase === 'live' && Math.random() < realDt * 40) { const a = Math.random() * 6.283, b = Math.random() * 2 - 0.6, sp = 2 + 5 * Math.random(); fx.spawn({ kind: 1, x: V.C.x, y: V.C.y, z: V.C.z, vx: Math.cos(a) * sp, vy: b * sp, vz: Math.sin(a) * sp, life: 2 + 2 * Math.random(), size: [0.08, 0.02], colour: [0.8, 0.9, 1], drag: 0.9 }); }
           const inside = camera.position.distanceTo(V.C) < size;
           veil.style.opacity = String((inside ? 1 : 0.25) * k);
-          lampTo(V.C.x, V.C.y + 4, V.C.z, VOID_R * 1.6, [0.35, 0.5, 1.8], 0.9 * k);
+          lampTo(V.C.x, V.C.y + 4, V.C.z, vR * 1.6, [0.35, 0.5, 1.8], 0.9 * k);
         }
       }
 
@@ -191,17 +197,17 @@ export function createMerefield({ world, fx, fire, ruin, scene, heard = () => {}
         const p = B.C;
         if (B.phase === 'charge') {
           const u = B.t / VERDICT_CHARGE;
-          vRing.visible = true; vRing.position.set(p.x, p.y + 0.15, p.z); vRing.scale.setScalar(VERDICT_R * (1 - 0.45 * u));
+          vRing.visible = true; vRing.position.set(p.x, p.y + 0.15, p.z); vRing.scale.setScalar(bR * (1 - 0.45 * u));
           vRing.material.uniforms.uOn.value = smooth(u * 3); vRing.material.uniforms.uIn.value = 0.85 - 0.6 * u; vRing.material.uniforms.uNow.value = now * 4;
           // (pressure drawn in to the point from all round, crimson and black)
-          for (let n = Math.floor(realDt * 220); n > 0; n--) { const a = Math.random() * 6.283, r = VERDICT_R * (0.6 + 0.6 * Math.random()), y = p.y + 1 + 10 * Math.random(); const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; fx.spawn({ kind: 1, x, y, z, vx: (p.x - x) * 2.2, vy: (p.y + 1 - y) * 2.2, vz: (p.z - z) * 2.2, life: 0.45, size: [0.12, 0.03], colour: Math.random() < 0.65 ? [1, 0.15, 0.5] : [0.12, 0.02, 0.1] }); }
+          for (let n = Math.floor(realDt * 220); n > 0; n--) { const a = Math.random() * 6.283, r = bR * (0.6 + 0.6 * Math.random()), y = p.y + 1 + 10 * Math.random(); const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; fx.spawn({ kind: 1, x, y, z, vx: (p.x - x) * 2.2, vy: (p.y + 1 - y) * 2.2, vz: (p.z - z) * 2.2, life: 0.45, size: [0.12, 0.03], colour: Math.random() < 0.65 ? [1, 0.15, 0.5] : [0.12, 0.02, 0.1] }); }
           lampTo(p.x, p.y + 2, p.z, 14, [2.2, 0.2, 0.8], 0.4 + 0.6 * u);
-          if (B.t >= VERDICT_CHARGE) { B.phase = 'strike'; B.t = 0; strike(p, VERDICT_R, 4.2, [1, 0.2, 0.55], [5.2, 2.6]); }
+          if (B.t >= VERDICT_CHARGE) { B.phase = 'strike'; B.t = 0; strike(p, bR, 4.2, [1, 0.2, 0.55], [5.2, 2.6], 'verdict'); }
         } else if (B.phase === 'strike') {
           const u = B.t / 0.9;
           column.visible = true; column.position.set(p.x, p.y - 1, p.z); column.scale.set(3.2 * (1 - 0.6 * u), 90, 3.2 * (1 - 0.6 * u));
           column.material.uniforms.uOn.value = 1 - smooth(u); column.material.uniforms.uNow.value = now;
-          vRing.material.uniforms.uOn.value = 1 - smooth(u); vRing.scale.setScalar(VERDICT_R * (0.55 + 0.9 * u));
+          vRing.material.uniforms.uOn.value = 1 - smooth(u); vRing.scale.setScalar(bR * (0.55 + 0.9 * u));
           lampTo(p.x, p.y + 3, p.z, 30, [2.6, 0.25, 0.9], 1.4 * (1 - u));
           if (B.t >= 0.9) verdict.clear();
         }
@@ -213,7 +219,7 @@ export function createMerefield({ world, fx, fire, ruin, scene, heard = () => {}
         const p = D.C;
         if (D.phase === 'mark' || D.phase === 'fall') {
           const u = Math.min(1, (D.phase === 'mark' ? D.t : DOOM_MARK + D.t) / DOOM_MARK);
-          dRing.visible = true; dRing.position.set(p.x, p.y + 0.15, p.z); dRing.scale.setScalar(DOOM_R * 0.62);
+          dRing.visible = true; dRing.position.set(p.x, p.y + 0.15, p.z); dRing.scale.setScalar(dR * 0.62);
           dRing.material.uniforms.uOn.value = smooth(u * 4) * (0.8 + 0.4 * Math.sin(now * (6 + 18 * u)));
           dRing.material.uniforms.uIn.value = 0.92 * (1 - u); dRing.material.uniforms.uNow.value = now * (1 + 3 * u);
           lampTo(p.x, p.y + 2, p.z, 16, [1.2, 0.5, 2.6], 0.3 + 0.5 * u);
@@ -230,11 +236,11 @@ export function createMerefield({ world, fx, fire, ruin, scene, heard = () => {}
           if (u >= 1) {
             D.phase = 'after'; D.t = 0; rock.visible = halo.visible = false;
             p.y = surfaceAt(world, p.x, p.z);
-            strike(p, DOOM_R, 3.8, [0.75, 0.45, 1], [7.5, 3.2]);
+            strike(p, dR, 3.8, [0.75, 0.45, 1], [7.5, 3.2], 'doomfall');
           }
         } else if (D.phase === 'after') {
           const u = D.t / 1.2;
-          dRing.material.uniforms.uOn.value = 1 - smooth(u); dRing.scale.setScalar(DOOM_R * (0.62 + 0.8 * u));
+          dRing.material.uniforms.uOn.value = 1 - smooth(u); dRing.scale.setScalar(dR * (0.62 + 0.8 * u));
           lampTo(p.x, p.y + 3, p.z, 34, [1.4, 0.6, 3], 1.3 * (1 - u));
           if (D.t >= 1.2) doomfall.clear();
         }

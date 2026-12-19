@@ -27,6 +27,7 @@ import { createGreatShield } from './great-shield.js';
 import { createEarth } from './earth.js';
 import { createHole } from './hole.js';
 import { createLodestar } from './lodestar.js';
+import { createMerefield } from './merefield.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -55,7 +56,18 @@ export const MORE_RULES = {
   // Blue, the ultimate: led so long at the most; what it grinds out of whoever is in it (a second), and how far past
   // its ball that reaches; its burst at its middle, and at `blast` (of that, `edge`); the long wait after it
   blue: { lasts: 4, rub: 6, touch: 1.6, most: 38, blast: 9, edge: 0.2, every: 45 },
+  // Merefield's (merefield.js), each pressed once:
+  // Black Verdict: where the look falls, between near and reach; after its 0.8 s it strikes: most at its middle,
+  // edge of that at radius; the wait after
+  verdict: { near: 5, reach: 30, radius: 4.5, most: 30, edge: 0.35, every: 10 },
+  // Doomfall: marked where the look falls; 2.5 s later it lands, wider and harder, but long seen coming
+  doomfall: { near: 6, reach: 36, radius: 6.5, most: 42, edge: 0.3, every: 16 },
+  // Infinite Void: a domain of radius round its caster for lasts; whoever else is in it is all but stopped (slows
+  // of his pace is taken) and worn down (wear a second). The long wait after: it is an ultimate
+  void: { radius: 11, lasts: 3.5, slows: 0.85, wear: 4, every: 40 },
 };
+/** Merefield's three, and what each is called on the shared object merefield.js makes. */
+const MERE = ['verdict', 'doomfall', 'void'];
 export const MORE = Object.keys(MORE_RULES);
 
 /**
@@ -97,6 +109,13 @@ export function createMore({ air, world, fx, fire, scene, camera, d, h }) {
       const b = kit.blue = createLodestar({ air, world, fx, ruin: null, scene, heard: h.heard }); b.near = 9; b.most = 2.6; b.tears = false;
       b.warm(V(w.feet.x, world.ground(w.feet.x, w.feet.z) - 30, w.feet.z));
       w.bl = { t: 0, was: 'idle', rub: 0, tip: V(), eye: V(), dir: V(0, 0, 1) };
+    }
+    else if (MERE.includes(k)) {
+      // (one for each wizard, holding all three, at a duel's size; its strikes are judged here, mereStruck)
+      kit.mere ??= Object.assign(createMerefield({ world, fx, fire, ruin: null, scene, heard: h.heard, sizes: { verdict: M.verdict.radius / 0.55, doomfall: M.doomfall.radius / 0.62, void: M.void.radius, voidLive: M.void.lasts } }), {});
+      kit.mere.struck = (key, p) => mereStruck(w, key, p);
+      kit[k] = kit.mere[k];
+      w.vd ??= { wear: 0 };
     }
     if (w.wait[k] === undefined) w.wait[k] = 0;
     return kit[k];
@@ -265,6 +284,38 @@ export function createMore({ air, world, fx, fire, scene, camera, d, h }) {
     h.blow(v, B.most * THREE.MathUtils.lerp(1, B.edge, clamp(dd / B.blast, 0, 1)), w, 'blue');
   }
 
+  // ---- Merefield's ----
+  /** Where Black Verdict or Doomfall is put: where it is aimed, between its near and reach. */
+  function mereAt(w, at, k) {
+    const S = M[k], p = V(at.x, 0, at.z);
+    let dx = p.x - w.feet.x, dz = p.z - w.feet.z;
+    const dd = Math.hypot(dx, dz);
+    if (dd < 0.01) { dx = Math.sin(w.yaw); dz = Math.cos(w.yaw); } else { dx /= dd; dz /= dd; }
+    const far = clamp(dd, S.near, S.reach);
+    p.set(w.feet.x + dx * far, 0, w.feet.z + dz * far); p.y = world.ground(p.x, p.z);
+    return p;
+  }
+  function mereCast(w, k, at) {
+    const s = make(w, k);
+    if (k === 'void') s.begin(w.feet); else s.begin(at);
+    w.wait[k] = M[k].every; w.kick = 1.2;
+    d.count(w, k, d.THROWN); game.heard.push(` `);
+  }
+  /** It strikes: whoever of this page's own is near enough is struck, less the further from its middle. */
+  function mereStruck(w, k, p) {
+    const S = M[k], v = w.against;
+    if (v.dead || v.remote || game.phase !== 'fight') return;
+    const dd = Math.hypot(v.feet.x - p.x, v.feet.z - p.z);
+    if (dd > S.radius) { game.heard.push(`  misses`); return; }
+    h.blow(v, S.most * THREE.MathUtils.lerp(1, S.edge, dd / S.radius), w, k);
+  }
+  /** Whether he is in the other's Infinite Void, while it holds. */
+  function inVoid(v) {
+    const s = v.against?.kit?.void;
+    if (!s || s.strength < 0.5 || v.dead) return false;
+    return Math.hypot(v.feet.x - s.centre.x, v.feet.z - s.centre.z) < M.void.radius;
+  }
+
   /** What a wizard of this page's own does with them, by what is asked of him (`wants.gaze` and the rest, held). */
   function decide(w, dt, fight, has) {
     const want = w.wants, mine = w === you;
@@ -304,6 +355,8 @@ export function createMore({ air, world, fx, fire, scene, camera, d, h }) {
       blueBegin(w); blueLead(w);
       if (mine) h.send({ k: 'bb' });
     }
+    // Merefield's three
+    mereDecide(w, fight, has);
     // Earth: theirs written by the look; the rival's by his plan
     const e = w.kit.earth;
     if (e) {
@@ -323,6 +376,19 @@ export function createMore({ air, world, fx, fire, scene, camera, d, h }) {
           if (p.t >= p.until) { e.loose(); w.earthPlan = null; earthLoosed(w, p.n); }
         }
       }
+    }
+  }
+  /** Merefield's: each one press, when the hands are free and its wait is out. */
+  function mereDecide(w, fight, has) {
+    const want = w.wants, mine = w === you;
+    for (const k of MERE) {
+      if (!has(k) || !fight || !want[k] || w.casting || (w.wait[k] ?? 0) > 0 || !h.free(w) || w.dash > 0) continue;
+      if (w.kit[k]?.busy) continue;
+      const at = k === 'void' ? null : mereAt(w, want.on, k);
+      mereCast(w, k, at);
+      if (mine) h.send({ k: 'mf', s: k, c: at ? r3(at) : r3(w.feet) });
+      want[k] = false;
+      break;
     }
   }
   function earthLoosed(w, n = 1) {
@@ -349,6 +415,10 @@ export function createMore({ air, world, fx, fire, scene, camera, d, h }) {
     if (has('gaze') && mind.gaze <= 0 && w.wait.gaze <= 0 && dd > 9 && dd < 26) { want.gaze = true; want.on.set(o.feet.x, 0, o.feet.z); mind.gazeT = 0; mind.gazeFor = between(2, 4); mind.gaze = (13 + 6 * R()) * d.slack(); return; }
     if (has('singularity') && mind.singularity <= 0 && w.wait.singularity <= 0 && dd > 9 && dd < 26) { want.singularity = true; want.on.set(o.feet.x + o.vel.x * 0.6, 0, o.feet.z + o.vel.z * 0.6); mind.sgT = 0; mind.sgFor = between(1.6, 3.4); mind.singularity = (10 + 6 * R()) * d.slack(); return; }
     if (has('blue') && mind.blue <= 0 && w.wait.blue <= 0 && dd > 6 && dd < 36) { want.blue = true; mind.blT = 0; mind.blFor = between(2.2, 3.8); mind.blue = (12 + 8 * R()) * d.slack(); return; }
+    for (const k of MERE) want[k] = false;
+    if (has('void') && mind.void <= 0 && w.wait.void <= 0 && dd < M.void.radius * 0.8) { make(w, 'void'); want.void = true; mind.void = (25 + 10 * R()) * d.slack(); return; }
+    if (has('verdict') && mind.verdict <= 0 && w.wait.verdict <= 0 && dd > M.verdict.near && dd < M.verdict.reach) { make(w, 'verdict'); want.verdict = true; want.on.set(o.feet.x + o.vel.x * 0.8 * d.skill(), 0, o.feet.z + o.vel.z * 0.8 * d.skill()); mind.verdict = (9 + 5 * R()) * d.slack(); return; }
+    if (has('doomfall') && mind.doomfall <= 0 && w.wait.doomfall <= 0 && dd > M.doomfall.near && dd < M.doomfall.reach) { make(w, 'doomfall'); want.doomfall = true; want.on.set(o.feet.x + o.vel.x * 1.5 * d.skill(), 0, o.feet.z + o.vel.z * 1.5 * d.skill()); mind.doomfall = (14 + 6 * R()) * d.slack(); return; }
     if (has('earth') && mind.earth <= 0 && w.wait.earth <= 0 && dd < M.earth.reach && w.kit.earth) {
       w.earthPlan = { t: 0, n: 0, until: between(M.earth.writes[0], M.earth.writes[1]) }; w.casting = 'earth'; mind.earth = (11 + 6 * R()) * d.slack(); game.heard.push(`${w.who} writes earth`);
     }
@@ -369,6 +439,7 @@ export function createMore({ air, world, fx, fire, scene, camera, d, h }) {
     else if (m.k === 'qx') { if (w.kit.singularity && w.casting === 'singularity') { w.sg.t = m.t ?? w.sg.t; holeShut(w); } }
     else if (m.k === 'bb') { make(w, 'blue'); blueBegin(w); }
     else if (m.k === 'bx') { if (w.kit.blue && w.casting === 'blue') blueLet(w); }
+    else if (m.k === 'mf' && MERE.includes(m.s)) { const s = make(w, m.s); if (!s.busy) mereCast(w, m.s, V(...m.c)); }
     else return false;
     return true;
   }
@@ -377,6 +448,7 @@ export function createMore({ air, world, fx, fire, scene, camera, d, h }) {
     make, told, decide, think, guard, faces,
     /** How much of his pace someone has under the other's Gaze (1: all of it). */
     slowOf(v) {
+      if (inVoid(v)) return 1 - M.void.slows;
       const g = v.against.kit.gaze;
       if (!g || g.phase !== 'open' || g.foot <= 1 || v.dead || Math.hypot(v.feet.x - g.ground.x, v.feet.z - g.ground.z) > g.foot) return 1;
       return 1 - M.gaze.slows * Math.min(1, g.strength * 1.15);
@@ -414,7 +486,7 @@ export function createMore({ air, world, fx, fire, scene, camera, d, h }) {
     lifts: (w) => Boolean(w.kit.gaze?.lifts),
     clear() {
       for (const w of both) {
-        const k = w.kit; k.gaze?.clear(); k.earth?.clear(); w.earthPlan = null; k.blue?.clear();
+        const k = w.kit; k.gaze?.clear(); k.earth?.clear(); w.earthPlan = null; k.blue?.clear(); k.mere?.clear(); if (w.vd) w.vd.wear = 0;
         if (k.singularity?.busy) { k.singularity.release(); k.singularity.recall({ ...k.singularity.memory(), phase: 'idle' }); }
         if (w.sg) Object.assign(w.sg, { t: 0, was: 'idle', held: 0 }); if (w.bl) { w.bl.t = 0; w.bl.was = 'idle'; }
         if (k.shield) { if (w.sh.up) k.shield.lower(false); Object.assign(w.sh, { up: false, t: 0, n: 0, dmg: 0, took: 0 }); }
@@ -429,10 +501,16 @@ export function createMore({ air, world, fx, fire, scene, camera, d, h }) {
         if (k.shield) k.shield.update(dt, w.feet, w.tip, world.ground(w.feet.x, w.feet.z), w.aim);
         if (k.earth) { const v = w.against; w.chase.lerp(v.feet, 1 - Math.exp(-dt * M.earth.follows)); k.earth.update(dt, dt); }
         if (k.singularity) { k.singularity.update(dt, dt, camera.position); const ph = k.singularity.phase; if (ph === 'burst' && w.sg.was !== 'burst') holeBurst(w); w.sg.was = ph; }
+        if (k.mere) {
+          k.mere.update(dt, dt, camera);
+          // (whoever of this page's own is in the other's Void is worn down, a little at a time)
+          const v = w.against;
+          if (!v.remote && game.phase === 'fight' && inVoid(v)) { w.vd.wear += dt; if (w.vd.wear >= 0.25) { w.vd.wear -= 0.25; h.blow(v, M.void.wear * 0.25, w, 'void'); } }
+        }
         if (k.blue) { k.blue.update(dt, dt, camera); const ph = k.blue.phase; blueTouch(w, dt); if (w.bl.was === 'crush' && ph !== 'crush') blueBurst(w); w.bl.was = ph; }
       }
     },
-    get shake() { let s = 0; for (const w of both) { const k = w.kit, f = w === you ? 1 : 0.5; s += ((k.gaze?.shake ?? 0) + (k.earth?.shake ?? 0) * 0.6 + (k.singularity?.shake ?? 0) * 0.5 + (k.blue?.shake ?? 0) * 0.5) * f; } return s; },
+    get shake() { let s = 0; for (const w of both) { const k = w.kit, f = w === you ? 1 : 0.5; s += ((k.gaze?.shake ?? 0) + (k.earth?.shake ?? 0) * 0.6 + (k.singularity?.shake ?? 0) * 0.5 + (k.blue?.shake ?? 0) * 0.5 + (k.mere?.kick ?? 0) * 0.35) * f; } return s; },
     get fov() { return (you.kit.gaze?.fov ?? 0) + (you.kit.singularity?.fov ?? 0) * 0.5; },
   };
 }

@@ -37,7 +37,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // counts them and the game keeps them: stats.json would need chains-, shield- and earth- thrown, hits and damage)
 /** Classic's kinds of blow (duel.js's own), which the kit's guard does not see on their way. */
 const CLASSIC_KINDS = new Set(['fire', 'spark', 'blast', 'frost']);
-export const SPELLS = ['fire', 'spark', 'blast', 'frost', 'spear', 'gaze', 'cleave', 'constellation', 'vermilion', 'chains', 'shield', 'earth', 'singularity', 'blue'];
+export const SPELLS = ['fire', 'spark', 'blast', 'frost', 'spear', 'gaze', 'cleave', 'constellation', 'vermilion', 'chains', 'shield', 'earth', 'singularity', 'blue', 'verdict', 'doomfall', 'void'];
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, ramp = THREE.MathUtils.smoothstep;
 const R = Math.random, rnd = (a = 1) => (R() - 0.5) * 2 * a;
 

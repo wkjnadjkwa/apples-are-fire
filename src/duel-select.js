@@ -27,7 +27,7 @@ export const keptMode = () => { try { const m = localStorage.getItem(KEPT); retu
 /** The duels' boards on Patch: [what is kept, name]; each mode's key is its `stat` of it. */
 const BOARDS = [['rating', 'Ranked'], ['wins-week', 'Wins this week'], ['wins', 'Wins']];
 /** The ways into a duel: [what the title's menu does for it, its name]. */
-const WAYS = [['quick', 'Quick match'], ['friend', 'Play a friend'], ['practise', 'Practise']];
+const WAYS = [['quick', 'Quick match'], ['friend', 'Play a friend'], ['lan', 'LAN duel'], ['practise', 'Practise']];
 /** Where the way chosen is kept, from one visit to the next. */
 const WAY_KEPT = 'small-magic.duel-way';
 const keptWay = () => { try { return Math.max(0, WAYS.findIndex(([id]) => id === localStorage.getItem(WAY_KEPT))); } catch { return 0; } };
@@ -131,7 +131,8 @@ export function createDuelSelect({ root, play, back, online = () => true, hear =
   // (a way that can't be taken: against other players where there is no Patch; Quick match, in a duel not ranked)
   const ranked = () => M().ranked !== false;
   // (and Quick match, a while after leaving a ranked match on purpose: server/room.js)
-  const off = (i) => (WAYS[i][0] !== 'practise' && !online()) || (WAYS[i][0] === 'quick' && (!ranked() || Boolean(away())));
+  // (a LAN duel needs no Patch: lan.js)
+  const off = (i) => (WAYS[i][0] !== 'practise' && WAYS[i][0] !== 'lan' && !online()) || (WAYS[i][0] === 'quick' && (!ranked() || Boolean(away())));
   const first = () => Math.max(0, WAYS.findIndex((_, i) => !off(i)));
 
   // (your rating, and the rank it has reached: read when the page is first shown, and again once a match is kept)

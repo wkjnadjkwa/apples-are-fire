@@ -40,6 +40,8 @@ import { createNadir } from './nadir.js';
 import { createDoom } from './doom.js';
 import { createDomain } from './domain.js';
 import { createMerefield } from './merefield.js';
+import { createLanPanel } from './lan.js';
+let lanPanel = null;
 import { createTwister } from './twister.js';
 import { createSpells, SPELLS, BOSS_SPELLS, HAND_SPELLS, HAND_MOVES, COLOSSUS, KEYS, CODES, ARENA_SPELLS } from './spells.js';
 import { ARENA } from './structures.js';
@@ -2318,6 +2320,8 @@ if (!capture) {
       if (act === 'practise') start(device === 'pad');
       // (another player is fought in the duel: the new fight in the meadow is not finished, and is not opened from here)
       else if (act === 'friend') { copied = null; net.friend(); }
+      // (a LAN duel: the two pages are joined by codes they swap (lan.js), then fought as a friend's room is)
+      else if (act === 'lan') { lanPanel ??= createLanPanel({ onRoom: (room) => net.lan(room), onClose: () => menu.draw() }); lanPanel.open(); }
       else if (act === 'quick') net.quick();
       else if (act === 'rematch') { (net ?? versusNet).rematch(); menu.draw(); }
       // (back in the queue at once, practising against the game's own rival while it looks)
@@ -2422,7 +2426,7 @@ if (!capture) {
   const draw = () => {
     if (!menu || !titled) return;
     const s = net.state, on = menu.page;
-    const want = s.phase === 'joining' ? 'joining' : s.phase === 'waiting' ? (s.mode === 'quick' ? 'quick' : 'friend') : ['friend', 'quick', 'joining'].includes(on) ? (duelSelect ? 'duels' : 'main') : on;
+    const want = s.phase === 'joining' ? 'joining' : s.phase === 'waiting' ? (s.mode === 'quick' ? 'quick' : s.mode === 'lan' ? 'joining' : 'friend') : ['friend', 'quick', 'joining'].includes(on) ? (duelSelect ? 'duels' : 'main') : on;
     if (want !== on) page(want); else menu.draw();
   };
   // Which rules: kept from one visit to the next; in a duel, the keys 5 6 7 8 9 0 change them (the room's maker's do, for both).
@@ -2595,7 +2599,7 @@ if (!capture) {
   try { go = sessionStorage.getItem(GO_KEPT); sessionStorage.removeItem(GO_KEPT); } catch { /* not kept */ }
   if (kept && net) net.join(kept);
   // (opened again in the duel chosen on the Duels page: the way taken there)
-  else if (go && menu && ['quick', 'friend', 'practise'].includes(go)) menu.run({ do: go });
+  else if (go && menu && ['quick', 'friend', 'practise', 'lan'].includes(go)) menu.run({ do: go });
   else net?.launched().then((code) => { if (code) net.join(code); });
 }
 lab.reset = resetMeadow; lab.askReset = askReset; lab.fightAgain = fightAgain;

@@ -32,6 +32,9 @@ const PAGES = {
   frost: { says: 'Cold poured over the ground. Whoever is in it is slowed and worn down for as long as it pours.', cast: ['Hold where you look', 'Sweep it after him'] },
   wall: { says: 'A wall of stone rises before you. It stops what comes at you until it is broken or falls.', cast: ['Press', 'It rises where you face'] },
   blue: { says: 'Your ultimate. A star you lead into him grinds him down, then bursts.', cast: ['Hold and lead the star into him', 'Let go and it bursts'] },
+  verdict: { says: 'Demonic pressure drawn to one point where you look, and passed on it all at once. Quick to come: hard to see in time.', cast: ['Press where you look', 'It strikes 0.8 s later'] },
+  doomfall: { says: 'A circle closes on the ground where you look; then something falls into it from very high up. It hits hard, if he is still there.', cast: ['Press where you look', 'It lands 2.5 s later'] },
+  void: { says: 'Your ultimate. A domain of endless stars closes round you. Whoever else is inside all but stops, and is worn down while it holds.', cast: ['Press, near him', 'It holds for a few seconds'] },
 };
 /** Each spell's numbers as tiles: [kind, label, value], kind being 'hit' (what it takes), 'wait', 'time' (how long
  *  it lasts or holds) or 'does' (what else it does); `most`, the most one cast can take (for the bar of a life under
@@ -48,6 +51,9 @@ const HITS = {
   earth: { most: M.earth.most * M.earth.bite, tiles: [['does', 'Dragons', `≤${M.earth.most}`], ['hit', 'Each bite', `${M.earth.bite}`], ['wait', 'Cooldown', sec(M.earth.every)]] },
   ward: { most: 0, tiles: [['does', 'Stops', 'All'], ['time', 'Up for', sec(Wd.lasts)], ['wait', 'Cooldown', sec(Wd.every)]] },
   singularity: { most: M.singularity.most, tiles: [['does', 'Pull', `${M.singularity.pull} m/s`], ['hit', 'Burst', `≤${M.singularity.most}`], ['wait', 'Cooldown', sec(M.singularity.every)]] },
+  verdict: { most: M.verdict.most, tiles: [['hit', 'Middle', ``], ['time', 'Strikes in', '0.8s'], ['wait', 'Cooldown', sec(M.verdict.every)]] },
+  doomfall: { most: M.doomfall.most, tiles: [['hit', 'Middle', ``], ['time', 'Lands in', '2.5s'], ['wait', 'Cooldown', sec(M.doomfall.every)]] },
+  void: { most: Math.round(M.void.wear * M.void.lasts), tiles: [['does', 'Slows', `%`], ['hit', 'Per second', ``], ['time', 'Holds', sec(M.void.lasts)], ['wait', 'Cooldown', sec(M.void.every)]] },
   blue: { most: M.blue.rub * M.blue.lasts + M.blue.most, tiles: [['hit', 'Grind', `${M.blue.rub}/s`], ['hit', 'Burst', `≤${M.blue.most}`], ['wait', 'Cooldown', sec(M.blue.every)]] },
   fire: { most: F.damage[1], tiles: [['hit', 'Burst', `${F.damage[0]}–${F.damage[1]}`], ['time', 'Full in', sec(F.free + F.full)], ['wait', 'Cooldown', sec(F.every)]] },
   blast: { most: B.damage, tiles: [['hit', 'Middle', `${B.damage}`], ['hit', 'Edge', `${B.edge}`], ['time', 'Gathers', sec(B.gather)], ['wait', 'Cooldown', sec(B.every)]] },
@@ -62,7 +68,7 @@ const GLYPH = {
   does: '<path d="M12 12c0-1.2 1.6-1.4 2-.2.6 1.8-1.4 3.4-3.2 2.8-2.6-.8-2.6-4.4-.4-5.8 3-1.9 7 .3 7 3.8 0 4.4-5.4 6.6-8.8 4.2C4.8 14.6 5 8.4 9 6.2c4.6-2.5 10.6.3 11 5.6"/>',
 };
 /** Spells new to the duel, marked as such. */
-const NEW = new Set(['gaze', 'shield', 'earth', 'singularity']);
+const NEW = new Set(['gaze', 'shield', 'earth', 'singularity', 'verdict', 'doomfall', 'void']);
 /** Classic's, brought in: marked so. */
 const CLASSIC_K = new Set(['fire', 'blast', 'frost', 'wall']);
 /** A clip's file, where it is not the spell's own name ('con' is a name Windows keeps for itself, and Patch refuses it). */

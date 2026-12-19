@@ -248,6 +248,8 @@ export function createNet({ duel, onChange = () => {}, onKept = () => {}, onEnde
     // away is for a page that didn't ask)
     quick: async () => { if (patch && !room) await readAway(); if ((away?.until ?? 0) > Date.now()) { change({ phase: patch ? 'idle' : 'off', why: 'away' }); return; } return attempt('quick', () => patch.rooms.quickMatch({ max: 2, mode: 'ranked' })); },
     join: (code) => attempt('friend', () => patch.rooms.join(code)),
+    /** A LAN duel (lan.js): two pages already joined by their codes, with a room that answers as Patch's do. */
+    lan(lanRoom) { if (room) return; enter(lanRoom, 'lan'); lanRoom.start(); },
     /** The link to send a friend (Patch copies it, where it can): { link, copied }. */
     invite: async () => { try { return room ? await room.invite() : null; } catch { return null; } },
     /** Whether leaving now would lose the match and shut Quick match a while (a ranked match, its fight begun). */

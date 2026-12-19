@@ -36,6 +36,10 @@ export const POOL = [
   { k: 'ward', name: 'Ward', stat: null, art: 'ward', c: '#7fd8ff', how: 'Hold: stops what comes; raised as fire strikes, sends it back' },
   { k: 'singularity', name: 'Singularity', stat: 'singularity', art: '6', c: '#a06bff', how: 'Hold: a hole opens where you look and pulls him in; let go and it bursts' },
   { k: 'blue', name: 'Blue', stat: 'blue', art: 'lodestar', c: '#3aa8ff', ult: true, how: 'Hold and lead the star into him; let go and it bursts. A long wait after' },
+  // (Merefield's three: duel-more.js, merefield.js)
+  { k: 'verdict', name: 'Black Verdict', stat: 'verdict', art: 'red', c: '#ff3d8b', how: 'Press where you look: it strikes a moment later' },
+  { k: 'doomfall', name: 'Doomfall', stat: 'doomfall', art: 'nadir', c: '#b77bff', how: 'Press to mark where you look: something falls there soon after' },
+  { k: 'void', name: 'Infinite Void', stat: 'void', art: 'purple', c: '#7f9bff', ult: true, how: 'Press: a domain opens round you; whoever is in it all but stops. A long wait after' },
   // (Classic's, brought into the Arena: the duel's own code for them (duel.js), on a key of their own. The fireball is
   // its own key's, never the left button's, which stays Vermilion's: held, it grows; let go, or tapped, it is thrown.
   // `wait`: the name of its wait, where that is not its own)
