@@ -77,6 +77,10 @@ export const SPELLS = [
   ...(RED_SANDBOX ? [{ key: 'red', name: 'Red', art: 'red', colour: '#ff1536', pour: false, sides: 7, sandbox: true, says: 'A little red star sits quite still at the end of the staff. Where it strikes, everything flies away from it.', cast: 'Tap to fire, or hold to aim and let go' },
     { key: 'purple', name: 'Purple', art: 'purple', colour: '#b660ff', pour: false, sides: 8, sandbox: true, says: 'Bring Red and Blue together at the tip of the staff. The star they make goes straight through every wall in its way.', cast: 'Tap to fire, or hold to aim and let go' },
     { key:'rift', name:'Rift', art:'rift', colour:'#b7f6ff', pour:false, sides:7, sandbox:true, says:'Plant the staff and take the sky in both hands. The meadow comes apart at the seam.', cast:'Hold and move the mouse to turn the split and tilt the banks. Release to bring them down.' }] : []),
+  // (Merefield's three: merefield.js)
+  { key: 'void', name: 'Infinite Void', art: 'lodestar', colour: '#7f9bff', pour: false, sides: 12, sandbox: true, says: 'A domain closes over everything near you: a sky of endless stars. All that is loose in it stops, and hangs there, until the void lets go.', cast: 'Press once. It opens where you stand' },
+  { key: 'verdict', name: 'Black Verdict', art: 'red', colour: '#ff3d8b', pour: false, sides: 5, sandbox: true, says: 'Demonic pressure is drawn in to one point where you look, and passed on it all at once.', cast: 'Press: it falls where you look' },
+  { key: 'doomfall', name: 'Doomfall', art: 'nadir', colour: '#b77bff', pour: false, sides: 13, sandbox: true, says: 'A circle written on the ground where you look. When it has closed, something falls into it from very high up.', cast: 'Press to mark the place, then stand clear' },
 ].map((s, i) => ({ art: String(i + 1), ...s })).filter((s) => (!BOSS || BOSS_SPELLS.includes(s.key)) && (s.key !== 'gaze' || !NIGHT) && (s.key !== 'colossus' || COLOSSUS) && (s.key !== 'ward' || VERSUS) && (!VERSUS || ARENA_SPELLS.includes(s.key)));
 /** The keys spells are carried on, in their order: as each is written on a bead, and as a keyboard calls it. */
 export const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'], CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
@@ -90,7 +94,7 @@ export const CARRIED = ((n) => (n >= 1 && n < KEYS.length ? Math.floor(n) : KEYS
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const smiteAt = new THREE.Vector3(), smiteFace = new THREE.Vector3(), sm1 = new THREE.Vector3(), sm2 = new THREE.Vector3(), smD = new THREE.Vector3();
-export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, gather, lodestar = null, red = null, purple = null, rift = null, zenith, nadir = null, doom = null, domain = null, ward = null, constellation = null, earth = null, vermilion = null, gaze = null, smite = null, camera, walker, dom, onSelect, carried, onBar, own = () => true, only = false }) {
+export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, gather, lodestar = null, red = null, purple = null, rift = null, zenith, nadir = null, doom = null, domain = null, ward = null, constellation = null, earth = null, vermilion = null, gaze = null, smite = null, merefield = null, camera, walker, dom, onSelect, carried, onBar, own = () => true, only = false }) {
   const U = air.uniforms, rnd = fx.rnd, cols = SPELLS.map((s) => new THREE.Color(s.colour));
   const dir = V(0, 0, -1), tip = V(0, 0, 0), tmp = V(0, 0, 0), flat = V(0, 0, 0);
   const bolts = [], gusts = [], flash = { x: 0, y: -999, z: 0, power: 0, r: 1, c: [1, 1, 1] }, shock = { x: 0, z: 0, r: 1, power: 0 };
@@ -293,7 +297,7 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
         if (leash) { leash = false; twister.release(); }
       }
       moon = false; gather?.clear(); star = false; lodestar?.clear();
-      noon = false; zenith?.clear(); dove = false; nadir?.clear(); doom?.clear(); domain?.clear();
+      noon = false; zenith?.clear(); dove = false; nadir?.clear(); doom?.clear(); domain?.clear(); merefield?.clear();
       wrath = false; smite?.clear(); stare = false; spotting = false; gaze?.mark(null); gaze?.clear(); cleave?.clear(); giant?.clear();
       down = false; hold = 0; cooldown = 0.4;
       if (apart) { shared = 0.4; loud = false; }
@@ -510,6 +514,23 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
           else { target = nadir.under; seal = nadir.padOn; U.uSeal.value.z = nadir.pad; }
         }
         if (nadir.kick > 0) kick = Math.max(kick, 1.7 * nadir.kick);
+        hold = 0;
+      } else if ((spell.key === 'void' || spell.key === 'verdict' || spell.key === 'doomfall') && merefield) {
+        // Merefield's three, each pressed once (merefield.js): the Void opens where they stand; the other two fall where they look
+        const m = merefield[spell.key];
+        const aimAt = () => {
+          flat.set(dir.x, 0, dir.z).normalize();
+          const p = hit.none ? tmp.copy(camera.position).addScaledVector(flat, 40) : tmp.copy(hit.point);
+          const dx = p.x - walker.feet.x, dz = p.z - walker.feet.z, far = Math.hypot(dx, dz);
+          if (far > 60) { p.x = walker.feet.x + dx * 60 / far; p.z = walker.feet.z + dz * 60 / far; }
+          p.y = surfaceAt(world, p.x, p.z);
+          return p;
+        };
+        if (down && cooldown <= 0 && !m.busy) {
+          if (spell.key === 'void' ? m.begin(walker.feet) : m.begin(aimAt().clone())) { cooldown = m.wait; kick = Math.max(kick, 0.8); }
+        }
+        if (m.busy) { power = 1.6 + 0.3 * Math.sin(U.uNow.value * 13); circle = 1; if (spell.key !== 'void') { target = m.centre; seal = 1; U.uSeal.value.z = m.reach; } }
+        else if (spell.key !== 'void' && cooldown <= 0) { target = aimAt().clone(); seal = 0.6; U.uSeal.value.z = m.reach; }
         hold = 0;
       } else if ((spell.key === 'red' && red) || (spell.key === 'purple' && purple) || (spell.key === 'rift' && rift)) {
         hold = 0;
@@ -768,11 +789,13 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
       zenith?.update(cdt, realDt, camera);
       nadir?.update(cdt, realDt, camera, tip);
       doom?.update(dt, realDt, camera);
+      merefield?.update(dt, realDt, camera);
+      if (merefield?.kick > 0) kick = Math.max(kick, merefield.kick);
       domain?.update(cdt, realDt, camera.position, Boolean(time && time.phase !== 'idle' && !time.only), walker.feet);
       twister.update(dt, realDt, camera.position);
       gaze?.update(cdt, realDt, camera, !hole.busy);
       smite?.update(cdt, realDt);
-      const hl = hole.light.power >= twister.light.power ? hole.light : twister.light, bl0 = blast.light.power >= hl.power ? blast.light : hl, bl1g = gather && gather.light.power > bl0.power ? gather.light : bl0, bl1 = lodestar && lodestar.light.power > bl1g.power ? lodestar.light : bl1g, bl2z = zenith && zenith.light.power > bl1.power ? zenith.light : bl1, bl2 = nadir && nadir.light.power > bl2z.power ? nadir.light : bl2z, bl3 = doom && doom.light.power > bl2.power ? doom.light : bl2, bl4 = domain && domain.light.power > bl3.power ? domain.light : bl3, bl5 = gaze && gaze.light.power > bl4.power ? gaze.light : bl4, bl6 = smite && smite.light.power > bl5.power ? smite.light : bl5, bl = titan && titan.light.power > bl6.power ? titan.light : bl6;
+      const hl = hole.light.power >= twister.light.power ? hole.light : twister.light, bl0 = blast.light.power >= hl.power ? blast.light : hl, bl1g = gather && gather.light.power > bl0.power ? gather.light : bl0, bl1 = lodestar && lodestar.light.power > bl1g.power ? lodestar.light : bl1g, bl2z = zenith && zenith.light.power > bl1.power ? zenith.light : bl1, bl2 = nadir && nadir.light.power > bl2z.power ? nadir.light : bl2z, bl3 = doom && doom.light.power > bl2.power ? doom.light : bl2, bl4 = domain && domain.light.power > bl3.power ? domain.light : bl3, bl5 = gaze && gaze.light.power > bl4.power ? gaze.light : bl4, bl6 = smite && smite.light.power > bl5.power ? smite.light : bl5, bl7 = titan && titan.light.power > bl6.power ? titan.light : bl6, bl = merefield && merefield.light.power > bl7.power ? merefield.light : bl7;
       if (bl.power > flash.power * flash.power) lamp(1, bl.x, bl.y, bl.z, bl.r, bl.c, bl.power); else lamp(1, flash.x, flash.y, flash.z, flash.r, flash.c, flash.power * flash.power);
       const [ground, tree] = fire.lamps();
       lamp(2, ground.x, ground.y, ground.z, 15, [2.2, 0.85, 0.2], ground.power);

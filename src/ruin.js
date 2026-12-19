@@ -1597,6 +1597,31 @@ async function build({ air, meadow, scene, fx, say, turn, slowCard, share0, rung
     },
     /** Something bursts at p: the blocks nearest are torn from their welds, and all within `radius` are thrown from it.
      * (Thrown hard: a block low in a wall is pinned by the weight on it, and at under 10 m/s it stops within a hand's breadth.) */
+    /** Infinite Void (merefield.js): every loose piece within `r` of p stops where it is and is held there, until
+     * `voidRelease`. What stands held fast by its welds already is left as it is. Returns how many it holds. */
+    voidHold(p, r) {
+      const held = (this._voidHeld ??= new Set());
+      const c = toPhys(p);
+      for (let k = 0; k < ids.length; k++) {
+        const body = s.bodies[ids[k]];
+        if (!body || body.fixed || cap[k] || (partOfK[k] && !logK[k])) continue;
+        const j = k * 3;
+        if (Math.hypot(pos[j] - c[0], pos[j + 1] - c[1], pos[j + 2] - c[2]) > r) continue;
+        body.set({ velocity: [0, 0, 0], angularVelocity: [0, 0, 0] });
+        body.setFixed(true);
+        held.add(body);
+      }
+      if (held.size) wake();
+      return held.size;
+    },
+    /** ...and lets them all go again, to fall. */
+    voidRelease() {
+      const held = this._voidHeld;
+      if (!held?.size) return;
+      wake();
+      for (const body of held) body.setFixed(false);
+      held.clear();
+    },
     blast(p, radius, power) {
       native?.banks.blast(p, radius, power);
       wake();

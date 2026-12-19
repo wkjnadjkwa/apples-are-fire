@@ -39,6 +39,7 @@ import { createZenith } from './zenith.js';
 import { createNadir } from './nadir.js';
 import { createDoom } from './doom.js';
 import { createDomain } from './domain.js';
+import { createMerefield } from './merefield.js';
 import { createTwister } from './twister.js';
 import { createSpells, SPELLS, BOSS_SPELLS, HAND_SPELLS, HAND_MOVES, COLOSSUS, KEYS, CODES, ARENA_SPELLS } from './spells.js';
 import { ARENA } from './structures.js';
@@ -617,6 +618,8 @@ const smite = staff && !duelling ? createSmite({ air, world, fx, fire, ruin, sce
 const gazeBeats = staff && !duelling && !testing && !q.has('nosound') && !q.has('nomusic') ? createGazeBeats({ ctx: () => sound?.ctx, into: () => sound?.blastIn }) : null;
 // The Shrine (pmar's): a dome in which the Cleave cuts by itself, over and over
 const domain = cleave ? createDomain({ air, world, fx, ruin, scene, camera, cleave, heard: (what, o) => sound?.cue(what, o), thrift: () => grade.name.startsWith('low') }) : null;
+// Merefield's three: Infinite Void, Black Verdict and Doomfall (merefield.js)
+const merefield = staff && !duelling ? createMerefield({ world, fx, fire, ruin, scene, heard: (what, o) => sound?.cue(what, o) }) : null;
 const chant = domain && !testing && !q.has('nosound') && !q.has('nomusic') ? createChant({ ctx: () => sound?.ctx }) : null;
 // Which spells the staff carries, and on which keys (the bar), is the player's to choose, and is kept from one visit
 // to the next, by the names the spells go by in the code.
@@ -653,7 +656,7 @@ const ward = q.has('versus') && staff && !duelling ? createWard({ scene, camera,
 const constellation = staff && !duelling ? createConstellation({ scene, camera, world, ruin, fx, heard: (what, o) => sound?.cue(what, o) }) : null;
 // (the fight with the boss: Vermilion, pmar's small red shot: vermilion.js)
 const vermilion = staff && !duelling ? createVermilion({ air, world, fx, ruin, scene, heard: (what, o) => sound?.cue(what, o) }) : null;
-const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, gather, lodestar, red, purple, rift, zenith, nadir, doom, domain, gaze, smite, ward, constellation: constellation, earth, vermilion, camera, walker, dom: renderer.domElement, carried, only: q.has('versus') || (q.has('hands') && !q.has('boss')), onBar, own: () => !book?.shown, onSelect: (i) => { spellsBar.select(i); book?.show(i); if (SPELLS[i]?.key === 'gather') hymn?.ready(); if (SPELLS[i]?.key === 'domain') chant?.ready(); if (SPELLS[i]?.key === 'zenith') anthem?.ready(); if (SPELLS[i]?.key === 'nadir') descent?.ready(); if (SPELLS[i]?.key === 'doom') dirge?.ready(); if (SPELLS[i]?.key === 'gaze') gazeBeats?.ready(); } }) : null;
+const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, gather, lodestar, red, purple, rift, zenith, nadir, doom, domain, gaze, smite, merefield, ward, constellation: constellation, earth, vermilion, camera, walker, dom: renderer.domElement, carried, only: q.has('versus') || (q.has('hands') && !q.has('boss')), onBar, own: () => !book?.shown, onSelect: (i) => { spellsBar.select(i); book?.show(i); if (SPELLS[i]?.key === 'gather') hymn?.ready(); if (SPELLS[i]?.key === 'domain') chant?.ready(); if (SPELLS[i]?.key === 'zenith') anthem?.ready(); if (SPELLS[i]?.key === 'nadir') descent?.ready(); if (SPELLS[i]?.key === 'doom') dirge?.ready(); if (SPELLS[i]?.key === 'gaze') gazeBeats?.ready(); } }) : null;
 // The sandbox's Constellation and Vermilion are aimed: neither goes after the wizard who rehearses. Each that passes
 // through him is a blow to him (wizard.js, rehearse).
 if (drill && (constellation || vermilion)) {
