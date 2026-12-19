@@ -98,7 +98,7 @@ export function createBootContacts(ctx,stage,uniforms) {
     if(distance<.32)return true;
     dir.multiplyScalar(1/distance);
     const end=distance-.13;
-    return world.stoneRay(eye,dir,end)!=null || world.coverRay?.(eye,dir,end)!=null || !!ctx.walls?.cross(eye,point);
+    return world.stoneRay?.(eye,dir,end)!=null || world.coverRay?.(eye,dir,end)!=null || !!ctx.walls?.cross(eye,point);
   }
   function prepare(camera) {
     geo.instanceCount=0;

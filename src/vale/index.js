@@ -113,7 +113,7 @@ function setupCamera(ctx) {
         arm.setFromMatrixColumn(camera.matrixWorld,1);
         probe.addScaledVector(arm, i>2 ? sy : -sy);
       }
-      reach = world.stoneRay(probe,dir,reach) ?? reach;
+      reach = world.stoneRay?.(probe,dir,reach) ?? reach;
       reach = world.coverRay?.(probe,dir,reach) ?? reach;
     }
     let allowed = Math.max(0, Math.min(wanted,reach-.24));

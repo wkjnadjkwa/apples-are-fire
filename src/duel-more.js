@@ -299,14 +299,14 @@ export function createMore({ air, world, fx, fire, scene, camera, d, h }) {
     const s = make(w, k);
     if (k === 'void') s.begin(w.feet); else s.begin(at);
     w.wait[k] = M[k].every; w.kick = 1.2;
-    d.count(w, k, d.THROWN); game.heard.push(` `);
+    d.count(w, k, d.THROWN); game.heard.push(`${w.who} ${k}`);
   }
   /** It strikes: whoever of this page's own is near enough is struck, less the further from its middle. */
   function mereStruck(w, k, p) {
     const S = M[k], v = w.against;
     if (v.dead || v.remote || game.phase !== 'fight') return;
     const dd = Math.hypot(v.feet.x - p.x, v.feet.z - p.z);
-    if (dd > S.radius) { game.heard.push(`  misses`); return; }
+    if (dd > S.radius) { game.heard.push(`${w.who} ${k} misses`); return; }
     h.blow(v, S.most * THREE.MathUtils.lerp(1, S.edge, dd / S.radius), w, k);
   }
   /** Whether he is in the other's Infinite Void, while it holds. */

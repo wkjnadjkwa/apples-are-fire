@@ -162,7 +162,8 @@ export async function loadWizard({ air, world, scene, url = './people/wizard.glb
     // The staff lies across the palm at the root of the fingers, its head to the thumb's side.
     figure.updateMatrixWorld(true);
     const hand = bones.RightHand, at = (b) => b.getWorldPosition(V());
-    const wrist = at(hand), knuckle = at(bones.RightHandMiddle1), reach = knuckle.distanceTo(wrist);
+    // (a figure with fewer fingers, such as Peasant Man's thumb and first finger, is gripped by his first finger)
+    const wrist = at(hand), knuckle = at(bones.RightHandMiddle1 ?? bones.RightHandIndex1), reach = knuckle.distanceTo(wrist);
     // (how long his leg is, hip to ankle, and where he stands in himself: for sinking him on his knees)
     const legLong = at(bones.LeftUpLeg).distanceTo(at(bones.LeftFoot)), figureY = figure.position.y, bend = new THREE.Quaternion(), ACROSS = V(1, 0, 0);
     const fingersWay = knuckle.clone().sub(wrist).normalize();

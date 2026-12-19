@@ -1,7 +1,7 @@
 {
-	"project": "blendi/small-magic",
-	"version": "2.20.3",
-	"channel": "public",
+	"project": "wkjnadjkwa/small-magic",
+	"version": "2.21.0",
+	"channel": "unlisted",
 	"files": "dist",
 	"recipe": {
 		"permissions": [
